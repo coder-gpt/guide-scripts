@@ -1,4 +1,4 @@
-local UI_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/ui.lua"
+local UI_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/ui.lua?v=" .. tostring(os.clock())
 
 local function loadUI()
 	local okGet, body = pcall(function()
