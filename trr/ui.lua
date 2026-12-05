@@ -161,6 +161,15 @@ VisualsTab:CreateToggle({
 	end,
 })
 
+VisualsTab:CreateToggle({
+	Name = "Supplybox ESP",
+	CurrentValue = false,
+	Flag = "SupplyboxESP",
+	Callback = function(Value)
+		Features.SetSupplyboxESP(Value)
+	end,
+})
+
 -- ===== Locations Tab =====
 
 local LocationsTab = Window:CreateTab("Locations", "map-pin")
