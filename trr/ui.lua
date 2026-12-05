@@ -15,7 +15,7 @@ local Window = Rayfield:CreateWindow({
 		FolderName = "GuideScripts",
 		FileName = "TheRakeRemasteredConfig",
 	},
-	KeySystem = false,
+	KeySystem = true,
 	KeySettings = {
 		Title = "Guide-Scripts | Key System",
 		Subtitle = "The Rake Remastered",
@@ -31,14 +31,7 @@ local suffix = "?v=" .. tostring(os.clock())
 local FEATURES_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/features.lua" .. suffix
 local VERSION_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/version.txt" .. suffix
 
-local Features = {}
-local okFeat, loadedFeat = pcall(function()
-	local src = game:HttpGet(FEATURES_URL)
-	return loadstring(src)()
-end)
-if okFeat and type(loadedFeat) == "table" then
-	Features = loadedFeat
-end
+local Features = loadstring(game:HttpGet(FEATURES_URL))()
 Features.State = Features.State or {}
 local State = Features.State
 
@@ -50,11 +43,9 @@ local function callFeat(name, ...)
 end
 
 local function fetchVersion()
-	local ok, res = pcall(function()
-		return game:HttpGet(VERSION_URL)
-	end)
-	if ok and type(res) == "string" then
-		local trimmed = res:match("^%s*(.-)%s*$")
+	local raw = game:HttpGet(VERSION_URL)
+	if type(raw) == "string" then
+		local trimmed = raw:match("^%s*(.-)%s*$")
 		if trimmed ~= "" then
 			return trimmed
 		end
