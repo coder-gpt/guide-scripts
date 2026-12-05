@@ -25,6 +25,7 @@ SurislamFeatures.State = {
 	ShowSkeleton = false,
 	ScrapESP = false,
 	SupplyboxESP = false,
+	FlaregunESP = false,
 	ShowRake = false,
 }
 
@@ -40,6 +41,9 @@ local Connections = {
 	SupplyboxChildAdded = nil,
 	SupplyboxChildRemoved = nil,
 	SupplyboxLoop = nil,
+	FlaregunAdded = nil,
+	FlaregunRemoved = nil,
+	FlaregunLoop = nil,
 }
 local ClipFlag = false
 
@@ -392,7 +396,7 @@ task.spawn(function()
 	end
 end)
 
--- ===== Scrap ESP =====
+-- ===== Scrap ESP (With Level 1-5 Tag & Trailing Number Removal) =====
 
 local scrapEspCache = {}
 
@@ -402,6 +406,42 @@ local function startsWithScrapCaseInsensitive(name)
 	end
 	local prefix = string.sub(name, 1, 5)
 	return prefix == "Scrap" or prefix == "scrap"
+end
+
+local function parseScrapLevelAndName(rawName)
+	if type(rawName) ~= "string" then
+		return "Scrap", nil
+	end
+	local trimmed = rawName:match("^%s*(.-)%s*$") or rawName
+	local baseName, levelDigit = trimmed:match("^(.-)%s*([1-5])$")
+	if levelDigit then
+		local cleanBase = (baseName or ""):match("^%s*(.-)%s*$")
+		if cleanBase == "" then
+			cleanBase = "Scrap"
+		end
+		return cleanBase, tonumber(levelDigit)
+	end
+	return trimmed, nil
+end
+
+local function resolveScrapInfo(obj, parentContainer)
+	local cleanName, level = parseScrapLevelAndName(obj and obj.Name or "")
+	if not level and parentContainer and parentContainer ~= obj then
+		local _, parentLevel = parseScrapLevelAndName(parentContainer.Name)
+		if parentLevel then
+			level = parentLevel
+		end
+	end
+	if not level and obj then
+		for _, desc in ipairs(obj:GetDescendants()) do
+			local _, descLevel = parseScrapLevelAndName(desc.Name)
+			if descLevel then
+				level = descLevel
+				break
+			end
+		end
+	end
+	return cleanName, level
 end
 
 local function findMatchingScrapChild(container)
@@ -441,12 +481,18 @@ local function clearAllScrapESP()
 	table.clear(scrapEspCache)
 end
 
-local function createScrapESPForObj(targetObj, displayName)
-	if not targetObj or scrapEspCache[targetObj] then
+local function createScrapESPForObj(targetObj, displayName, level)
+	if not targetObj then
 		return
 	end
 	local adornee = getObjectAdornee(targetObj)
 	if not adornee then
+		return
+	end
+
+	if scrapEspCache[targetObj] then
+		scrapEspCache[targetObj].displayName = displayName
+		scrapEspCache[targetObj].level = level
 		return
 	end
 
@@ -465,28 +511,46 @@ local function createScrapESPForObj(targetObj, displayName)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "GuideScriptsScrapBB_" .. title
 	billboard.Adornee = adornee
-	billboard.Size = UDim2.new(0, 180, 0, 40)
-	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.Size = UDim2.new(0, 190, 0, 52)
+	billboard.StudsOffset = Vector3.new(0, 2.8, 0)
 	billboard.AlwaysOnTop = true
 	billboard.ResetOnSpawn = false
 	billboard.Parent = espFolder
 
-	local label = Instance.new("TextLabel")
-	label.Size = UDim2.new(1, 0, 1, 0)
-	label.BackgroundTransparency = 1
-	label.Text = title
-	label.TextColor3 = Color3.fromRGB(255, 220, 60)
-	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
-	label.TextStrokeTransparency = 0.2
-	label.TextSize = 15
-	label.Font = Enum.Font.GothamBold
-	label.Parent = billboard
+	local levelLabel = Instance.new("TextLabel")
+	levelLabel.Name = "LevelTag"
+	levelLabel.Size = UDim2.new(1, 0, 0.45, 0)
+	levelLabel.Position = UDim2.new(0, 0, 0, 0)
+	levelLabel.BackgroundTransparency = 1
+	levelLabel.Text = level and ("Level " .. tostring(level)) or ""
+	levelLabel.Visible = level ~= nil
+	levelLabel.TextColor3 = Color3.fromRGB(255, 165, 30)
+	levelLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	levelLabel.TextStrokeTransparency = 0.2
+	levelLabel.TextSize = 14
+	levelLabel.Font = Enum.Font.GothamBold
+	levelLabel.Parent = billboard
+
+	local nameLabel = Instance.new("TextLabel")
+	nameLabel.Name = "NameTag"
+	nameLabel.Size = UDim2.new(1, 0, 0.55, 0)
+	nameLabel.Position = UDim2.new(0, 0, 0.45, 0)
+	nameLabel.BackgroundTransparency = 1
+	nameLabel.Text = title
+	nameLabel.TextColor3 = Color3.fromRGB(255, 220, 60)
+	nameLabel.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	nameLabel.TextStrokeTransparency = 0.2
+	nameLabel.TextSize = 15
+	nameLabel.Font = Enum.Font.GothamBold
+	nameLabel.Parent = billboard
 
 	scrapEspCache[targetObj] = {
 		highlight = highlight,
 		billboard = billboard,
-		label = label,
+		levelLabel = levelLabel,
+		nameLabel = nameLabel,
 		displayName = title,
+		level = level,
 	}
 end
 
@@ -502,9 +566,11 @@ local function collectScrapTargets(spawnsFolder)
 	local directMatches = {}
 	for _, child in ipairs(spawnsFolder:GetChildren()) do
 		if startsWithScrapCaseInsensitive(child.Name) then
+			local cleanName, level = resolveScrapInfo(child, spawnsFolder)
 			table.insert(directMatches, {
 				target = child,
-				displayName = child.Name,
+				displayName = cleanName,
+				level = level,
 			})
 		end
 	end
@@ -517,9 +583,11 @@ local function collectScrapTargets(spawnsFolder)
 	for _, item in ipairs(spawnsFolder:GetChildren()) do
 		local matchingChild = findMatchingScrapChild(item)
 		if matchingChild then
+			local cleanName, level = resolveScrapInfo(matchingChild, item)
 			table.insert(childMatches, {
 				target = matchingChild,
-				displayName = matchingChild.Name,
+				displayName = cleanName,
+				level = level,
 			})
 		end
 	end
@@ -538,7 +606,7 @@ local function refreshScrapESP()
 
 	for _, entry in ipairs(matches) do
 		activeSet[entry.target] = true
-		createScrapESPForObj(entry.target, entry.displayName)
+		createScrapESPForObj(entry.target, entry.displayName, entry.level)
 	end
 
 	for obj in pairs(scrapEspCache) do
@@ -550,13 +618,21 @@ local function refreshScrapESP()
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
 	for obj, espData in pairs(scrapEspCache) do
-		if espData.label and espData.label.Parent then
+		if espData.levelLabel and espData.levelLabel.Parent then
+			if espData.level then
+				espData.levelLabel.Text = "Level " .. tostring(espData.level)
+				espData.levelLabel.Visible = true
+			else
+				espData.levelLabel.Visible = false
+			end
+		end
+		if espData.nameLabel and espData.nameLabel.Parent then
 			local pos = getObjectPosition(obj)
 			if root and pos then
 				local dist = math.floor((pos - root.Position).Magnitude + 0.5)
-				espData.label.Text = string.format("%s [%dm]", espData.displayName, dist)
+				espData.nameLabel.Text = string.format("%s [%dm]", espData.displayName, dist)
 			else
-				espData.label.Text = espData.displayName
+				espData.nameLabel.Text = espData.displayName
 			end
 		end
 	end
@@ -856,6 +932,205 @@ function SurislamFeatures.SetSupplyboxESP(enabled)
 		startSupplyboxESP()
 	else
 		stopSupplyboxESP()
+	end
+end
+
+-- ===== Flaregun ESP =====
+
+local flaregunEspCache = {}
+
+local function startsWithFlareCaseInsensitive(name)
+	if type(name) ~= "string" then
+		return false
+	end
+	local prefix = string.sub(name, 1, 5)
+	return prefix == "Flare" or prefix == "flare"
+end
+
+local function isFlaregunTarget(obj)
+	if not obj or obj == espFolder then
+		return false
+	end
+	if not (obj:IsA("Model") or obj:IsA("BasePart")) then
+		return false
+	end
+	if not startsWithFlareCaseInsensitive(obj.Name) then
+		return false
+	end
+	-- Avoid double-highlighting a BasePart inside a matching Model
+	local parent = obj.Parent
+	while parent and parent ~= workspace do
+		if (parent:IsA("Model") or parent:IsA("BasePart")) and startsWithFlareCaseInsensitive(parent.Name) then
+			return false
+		end
+		parent = parent.Parent
+	end
+	return true
+end
+
+local function removeFlaregunESPForObj(obj)
+	local entry = flaregunEspCache[obj]
+	if not entry then
+		return
+	end
+	if entry.highlight then
+		pcall(function()
+			entry.highlight:Destroy()
+		end)
+	end
+	if entry.billboard then
+		pcall(function()
+			entry.billboard:Destroy()
+		end)
+	end
+	flaregunEspCache[obj] = nil
+end
+
+local function clearAllFlaregunESP()
+	for obj in pairs(flaregunEspCache) do
+		removeFlaregunESPForObj(obj)
+	end
+	table.clear(flaregunEspCache)
+end
+
+local function createFlaregunESPForObj(obj)
+	if not obj or flaregunEspCache[obj] then
+		return
+	end
+	local adornee = getObjectAdornee(obj)
+	if not adornee then
+		return
+	end
+
+	local highlight = Instance.new("Highlight")
+	highlight.Name = "GuideScriptsFlareHL_" .. obj.Name
+	highlight.Adornee = obj
+	highlight.FillColor = Color3.fromRGB(255, 85, 40)
+	highlight.FillTransparency = 0.65
+	highlight.OutlineColor = Color3.fromRGB(255, 110, 50)
+	highlight.OutlineTransparency = 0
+	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	highlight.Parent = espFolder
+
+	local billboard = Instance.new("BillboardGui")
+	billboard.Name = "GuideScriptsFlareBB_" .. obj.Name
+	billboard.Adornee = adornee
+	billboard.Size = UDim2.new(0, 180, 0, 40)
+	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
+	billboard.AlwaysOnTop = true
+	billboard.ResetOnSpawn = false
+	billboard.Parent = espFolder
+
+	local label = Instance.new("TextLabel")
+	label.Size = UDim2.new(1, 0, 1, 0)
+	label.BackgroundTransparency = 1
+	label.Text = obj.Name
+	label.TextColor3 = Color3.fromRGB(255, 110, 50)
+	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
+	label.TextStrokeTransparency = 0.2
+	label.TextSize = 15
+	label.Font = Enum.Font.GothamBold
+	label.Parent = billboard
+
+	flaregunEspCache[obj] = {
+		highlight = highlight,
+		billboard = billboard,
+		label = label,
+		baseName = obj.Name,
+	}
+end
+
+local function refreshFlaregunESP()
+	local activeSet = {}
+	for _, desc in ipairs(workspace:GetDescendants()) do
+		if isFlaregunTarget(desc) then
+			activeSet[desc] = true
+			createFlaregunESPForObj(desc)
+		end
+	end
+
+	for obj in pairs(flaregunEspCache) do
+		if not activeSet[obj] or not obj.Parent then
+			removeFlaregunESPForObj(obj)
+		end
+	end
+
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	for obj, entry in pairs(flaregunEspCache) do
+		if entry.label and entry.label.Parent then
+			local pos = getObjectPosition(obj)
+			if root and pos then
+				local dist = math.floor((pos - root.Position).Magnitude + 0.5)
+				entry.label.Text = string.format("%s [%dm]", entry.baseName, dist)
+			else
+				entry.label.Text = entry.baseName
+			end
+		end
+	end
+end
+
+local function startFlaregunESP()
+	refreshFlaregunESP()
+
+	if Connections.FlaregunAdded then
+		Connections.FlaregunAdded:Disconnect()
+	end
+	if Connections.FlaregunRemoved then
+		Connections.FlaregunRemoved:Disconnect()
+	end
+	if Connections.FlaregunLoop then
+		Connections.FlaregunLoop:Disconnect()
+	end
+
+	Connections.FlaregunAdded = workspace.DescendantAdded:Connect(function(desc)
+		if State.FlaregunESP and startsWithFlareCaseInsensitive(desc.Name) and (desc:IsA("Model") or desc:IsA("BasePart")) then
+			task.wait(0.05)
+			refreshFlaregunESP()
+		end
+	end)
+
+	Connections.FlaregunRemoved = workspace.DescendantRemoving:Connect(function(desc)
+		if State.FlaregunESP and flaregunEspCache[desc] then
+			removeFlaregunESPForObj(desc)
+		end
+	end)
+
+	local acc = 0
+	Connections.FlaregunLoop = RunService.Heartbeat:Connect(function(dt)
+		if not State.FlaregunESP then
+			return
+		end
+		acc = acc + dt
+		if acc >= 0.35 then
+			acc = 0
+			refreshFlaregunESP()
+		end
+	end)
+end
+
+local function stopFlaregunESP()
+	if Connections.FlaregunAdded then
+		Connections.FlaregunAdded:Disconnect()
+		Connections.FlaregunAdded = nil
+	end
+	if Connections.FlaregunRemoved then
+		Connections.FlaregunRemoved:Disconnect()
+		Connections.FlaregunRemoved = nil
+	end
+	if Connections.FlaregunLoop then
+		Connections.FlaregunLoop:Disconnect()
+		Connections.FlaregunLoop = nil
+	end
+	clearAllFlaregunESP()
+end
+
+function SurislamFeatures.SetFlaregunESP(enabled)
+	State.FlaregunESP = enabled
+	if enabled then
+		startFlaregunESP()
+	else
+		stopFlaregunESP()
 	end
 end
 
@@ -1452,6 +1727,7 @@ function SurislamFeatures.Cleanup()
 	State.ShowSkeleton = false
 	State.ScrapESP = false
 	State.SupplyboxESP = false
+	State.FlaregunESP = false
 	State.ShowRake = false
 	if Connections.StaminaWalkSpeed then
 		Connections.StaminaWalkSpeed:Disconnect()
@@ -1465,6 +1741,7 @@ function SurislamFeatures.Cleanup()
 	stopFullbright()
 	stopScrapESP()
 	stopSupplyboxESP()
+	stopFlaregunESP()
 	stopRakeESP()
 	clearAllSkeletons()
 	SurislamFeatures.DisableAllLocations()
