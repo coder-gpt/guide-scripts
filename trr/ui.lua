@@ -192,6 +192,15 @@ VisualsTab:CreateToggle({
 	end,
 })
 
+VisualsTab:CreateToggle({
+	Name = "Flaregun ESP",
+	CurrentValue = false,
+	Flag = "FlaregunESP",
+	Callback = function(Value)
+		callFeat("SetFlaregunESP", Value)
+	end,
+})
+
 -- ===== Locations Tab =====
 
 local LocationsTab = Window:CreateTab("Locations", "map-pin")
