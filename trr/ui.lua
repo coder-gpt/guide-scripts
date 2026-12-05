@@ -232,7 +232,7 @@ RakeTab:CreateButton({
 
 -- ===== Experimental Tab =====
 
-local ExperimentalTab = Window:CreateTab("Experimental", "lab")
+local ExperimentalTab = Window:CreateTab("Experimental", "flask-conical")
 ExperimentalTab:CreateSection("Experimental")
 
 ExperimentalTab:CreateButton({
