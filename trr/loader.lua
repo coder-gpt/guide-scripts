@@ -1,4 +1,4 @@
-local UI_URL = "https://guidescripts-key-system.free.je/ui.php?game=trr"
+local UI_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/ui.lua"
 
 local function loadUI()
 	local okGet, body = pcall(function()
@@ -6,14 +6,13 @@ local function loadUI()
 	end)
 
 	if not okGet or type(body) ~= "string" or body == "" then
-		warn("[Guide-Scripts Loader] Failed to fetch ui.lua from server.")
+		warn("[Guide-Scripts Loader] Failed to fetch ui.lua from GitHub.")
 		return
 	end
 
-	-- Catch cases where a host returns an HTML challenge/error page instead of Lua
 	local trimmed = body:match("^%s*(.-)%s*$")
 	if trimmed:sub(1, 1) == "<" or trimmed:lower():sub(1, 9) == "<!doctype" then
-		warn("[Guide-Scripts Loader] Server returned HTML instead of Lua (possible anti-bot/challenge page).")
+		warn("[Guide-Scripts Loader] Unexpected HTML response received instead of Lua.")
 		return
 	end
 
