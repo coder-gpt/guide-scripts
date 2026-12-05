@@ -1,5 +1,3 @@
-local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
-
 local suffix = "?v=" .. tostring(os.clock())
 local FEATURES_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/features.lua" .. suffix
 local VERSION_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/version.txt" .. suffix
@@ -20,42 +18,38 @@ local function fetchVersion()
 	return "Unknown"
 end
 
-if type(Rayfield) ~= "table" or type(Rayfield.CreateWindow) ~= "function" then
-	warn("[Guide-Scripts UI] Rayfield failed to load.")
-	return
-end
+local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
+task.wait(0.5)
 
-local okWin, Window = pcall(function()
-	return Rayfield:CreateWindow({
-		Name = "Guide-Scripts | The Rake Remastered",
-		Icon = 0,
-		LoadingTitle = "Guide-Scripts | The Rake Remastered",
-		LoadingSubtitle = "by Guide-Scripts",
-		ShowText = "Rayfield",
-		Theme = "Default",
-		ToggleUIKeybind = "K",
-		DisableRayfieldPrompts = false,
-		DisableBuildWarnings = false,
-		ConfigurationSaving = {
-			Enabled = false,
-			FolderName = "GuideScripts",
-			FileName = "TheRakeRemasteredConfig",
-		},
-		KeySystem = true,
-		KeySettings = {
-			Title = "Guide-Scripts | Key System",
-			Subtitle = "The Rake Remastered",
-			Note = "Get your key at: https://guidescripts-key-system.free.je/?i=1",
-			FileName = "GuideScripts_RakeKey",
-			SaveKey = true,
-			GrabKeyFromSite = false,
-			Key = { "A862H92" },
-		},
-	})
-end)
+local Window = Rayfield:CreateWindow({
+	Name = "Guide-Scripts | The Rake Remastered",
+	Icon = 0,
+	LoadingTitle = "Guide-Scripts | The Rake Remastered",
+	LoadingSubtitle = "by Guide-Scripts",
+	ShowText = "Rayfield",
+	Theme = "Default",
+	ToggleUIKeybind = "K",
+	DisableRayfieldPrompts = false,
+	DisableBuildWarnings = false,
+	ConfigurationSaving = {
+		Enabled = false,
+		FolderName = "GuideScripts",
+		FileName = "TheRakeRemasteredConfig",
+	},
+	KeySystem = false,
+	KeySettings = {
+		Title = "Guide-Scripts | Key System",
+		Subtitle = "The Rake Remastered",
+		Note = "Get your key at: https://guidescripts-key-system.free.je/?i=1",
+		FileName = "GuideScripts_RakeKey",
+		SaveKey = true,
+		GrabKeyFromSite = false,
+		Key = { "A862H92" },
+	},
+})
 
-if not okWin or type(Window) ~= "table" or type(Window.CreateTab) ~= "function" then
-	warn("[Guide-Scripts UI] Rayfield CreateWindow did not return a valid Window (key cancelled or Rayfield returned nil).")
+if not Window then
+	warn("[Guide-Scripts UI] Rayfield:CreateWindow returned nil on this executor.")
 	return
 end
 
