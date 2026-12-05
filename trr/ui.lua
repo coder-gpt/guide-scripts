@@ -1,8 +1,23 @@
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
 
 local FEATURES_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/features.lua"
+local VERSION_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/version.txt"
+
 local Features = loadstring(game:HttpGet(FEATURES_URL))()
 local State = Features.State
+
+local function fetchVersion()
+	local ok, res = pcall(function()
+		return game:HttpGet(VERSION_URL)
+	end)
+	if ok and type(res) == "string" then
+		local trimmed = res:match("^%s*(.-)%s*$")
+		if trimmed ~= "" then
+			return trimmed
+		end
+	end
+	return "Unknown"
+end
 
 local Window = Rayfield:CreateWindow({
 	Name = "Guide-Scripts | The Rake Remastered",
@@ -37,11 +52,11 @@ local PlayerTab = Window:CreateTab("Player", "user")
 PlayerTab:CreateSection("Player")
 
 PlayerTab:CreateToggle({
-	Name = "Infinite Stamina",
+	Name = "Auto-Run",
 	CurrentValue = false,
-	Flag = "InfiniteStamina",
+	Flag = "AutoRun",
 	Callback = function(Value)
-		Features.SetInfiniteStamina(Value)
+		Features.SetAutoRun(Value)
 	end,
 })
 
@@ -214,3 +229,30 @@ RakeTab:CreateButton({
 		Rayfield:Destroy()
 	end,
 })
+
+-- ===== Experimental Tab =====
+
+local ExperimentalTab = Window:CreateTab("Experimental", "lab")
+ExperimentalTab:CreateSection("Experimental")
+
+ExperimentalTab:CreateButton({
+	Name = "Infinite Stamina",
+	Callback = function()
+		Features.DeleteStaminaEvent()
+	end,
+})
+
+ExperimentalTab:CreateButton({
+	Name = "No Fall Damage",
+	Callback = function()
+		Features.DeleteFallDamageEvent()
+	end,
+})
+
+-- ===== Info Tab =====
+
+local InfoTab = Window:CreateTab("Info", "info")
+InfoTab:CreateSection("Info")
+
+InfoTab:CreateLabel("Creator: WildDer")
+InfoTab:CreateLabel("Version: " .. fetchVersion())
