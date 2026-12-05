@@ -935,32 +935,71 @@ function SurislamFeatures.SetSupplyboxESP(enabled)
 	end
 end
 
--- ===== Flaregun ESP =====
+-- ===== Flaregun ESP (Cyan, All Casing & Word-Separator Variations of FlareGunPickUp) =====
 
 local flaregunEspCache = {}
+local FLAREGUN_COLOR = Color3.fromRGB(0, 225, 255)
 
-local function startsWithFlareCaseInsensitive(name)
+local FLAREGUN_NAME_SET = {}
+do
+	local parts = {
+		{ "Flare", "flare" },
+		{ "Gun", "gun" },
+		{ "Pick", "pick" },
+		{ "Up", "up" },
+	}
+	local seps = { "", "_", "-", " " }
+
+	local function buildCombos(idx, current)
+		if idx > #parts then
+			FLAREGUN_NAME_SET[current] = true
+			return
+		end
+		for _, casing in ipairs(parts[idx]) do
+			if idx == 1 then
+				buildCombos(idx + 1, casing)
+			else
+				for _, sep in ipairs(seps) do
+					buildCombos(idx + 1, current .. sep .. casing)
+				end
+			end
+		end
+	end
+
+	buildCombos(1, "")
+end
+
+local function isFlaregunNameMatch(name)
 	if type(name) ~= "string" then
 		return false
 	end
-	local prefix = string.sub(name, 1, 5)
-	return prefix == "Flare" or prefix == "flare"
+	local trimmed = name:match("^%s*(.-)%s*$") or ""
+	if FLAREGUN_NAME_SET[trimmed] then
+		return true
+	end
+	-- Also catch any normalized match like "flaregunpickup" or "flare_gun_pickup" with extra numbers/spaces
+	local compactLower = string.lower(string.gsub(trimmed, "[%s_%-]", ""))
+	if compactLower == "flaregunpickup" or string.sub(compactLower, 1, 5) == "flare" then
+		if compactLower == "flaregunpickup" then
+			return true
+		end
+	end
+	return false
 end
 
 local function isFlaregunTarget(obj)
 	if not obj or obj == espFolder then
 		return false
 	end
-	if not (obj:IsA("Model") or obj:IsA("BasePart")) then
+	if not (obj:IsA("Model") or obj:IsA("BasePart") or obj:IsA("Tool")) then
 		return false
 	end
-	if not startsWithFlareCaseInsensitive(obj.Name) then
+	if not isFlaregunNameMatch(obj.Name) then
 		return false
 	end
-	-- Avoid double-highlighting a BasePart inside a matching Model
 	local parent = obj.Parent
 	while parent and parent ~= workspace do
-		if (parent:IsA("Model") or parent:IsA("BasePart")) and startsWithFlareCaseInsensitive(parent.Name) then
+		if (parent:IsA("Model") or parent:IsA("BasePart") or parent:IsA("Tool")) and isFlaregunNameMatch(parent.Name) then
 			return false
 		end
 		parent = parent.Parent
@@ -1005,9 +1044,9 @@ local function createFlaregunESPForObj(obj)
 	local highlight = Instance.new("Highlight")
 	highlight.Name = "GuideScriptsFlareHL_" .. obj.Name
 	highlight.Adornee = obj
-	highlight.FillColor = Color3.fromRGB(255, 85, 40)
+	highlight.FillColor = FLAREGUN_COLOR
 	highlight.FillTransparency = 0.65
-	highlight.OutlineColor = Color3.fromRGB(255, 110, 50)
+	highlight.OutlineColor = FLAREGUN_COLOR
 	highlight.OutlineTransparency = 0
 	highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
 	highlight.Parent = espFolder
@@ -1015,7 +1054,7 @@ local function createFlaregunESPForObj(obj)
 	local billboard = Instance.new("BillboardGui")
 	billboard.Name = "GuideScriptsFlareBB_" .. obj.Name
 	billboard.Adornee = adornee
-	billboard.Size = UDim2.new(0, 180, 0, 40)
+	billboard.Size = UDim2.new(0, 190, 0, 42)
 	billboard.StudsOffset = Vector3.new(0, 2.5, 0)
 	billboard.AlwaysOnTop = true
 	billboard.ResetOnSpawn = false
@@ -1025,7 +1064,7 @@ local function createFlaregunESPForObj(obj)
 	label.Size = UDim2.new(1, 0, 1, 0)
 	label.BackgroundTransparency = 1
 	label.Text = obj.Name
-	label.TextColor3 = Color3.fromRGB(255, 110, 50)
+	label.TextColor3 = FLAREGUN_COLOR
 	label.TextStrokeColor3 = Color3.fromRGB(0, 0, 0)
 	label.TextStrokeTransparency = 0.2
 	label.TextSize = 15
@@ -1084,7 +1123,7 @@ local function startFlaregunESP()
 	end
 
 	Connections.FlaregunAdded = workspace.DescendantAdded:Connect(function(desc)
-		if State.FlaregunESP and startsWithFlareCaseInsensitive(desc.Name) and (desc:IsA("Model") or desc:IsA("BasePart")) then
+		if State.FlaregunESP and isFlaregunNameMatch(desc.Name) and (desc:IsA("Model") or desc:IsA("BasePart") or desc:IsA("Tool")) then
 			task.wait(0.05)
 			refreshFlaregunESP()
 		end
