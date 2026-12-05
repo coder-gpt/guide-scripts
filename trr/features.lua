@@ -42,10 +42,42 @@ local SavedLighting = {
 	ClockTime = Lighting.ClockTime,
 	FogEnd = Lighting.FogEnd,
 	FogStart = Lighting.FogStart,
+	FogColor = Lighting.FogColor,
 	GlobalShadows = Lighting.GlobalShadows,
 	Ambient = Lighting.Ambient,
 	OutdoorAmbient = Lighting.OutdoorAmbient,
 }
+
+local SavedEffects = {}
+
+local function captureEffects()
+	for _, desc in ipairs(Lighting:GetDescendants()) do
+		if SavedEffects[desc] == nil then
+			if desc:IsA("Atmosphere") then
+				SavedEffects[desc] = {
+					kind = "Atmosphere",
+					Density = desc.Density,
+					Haze = desc.Haze,
+					Glare = desc.Glare,
+				}
+			elseif desc:IsA("BlurEffect") or desc:IsA("SunRaysEffect") or desc:IsA("DepthOfFieldEffect") then
+				SavedEffects[desc] = {
+					kind = "ToggleEffect",
+					Enabled = desc.Enabled,
+				}
+			elseif desc:IsA("ColorCorrectionEffect") then
+				SavedEffects[desc] = {
+					kind = "ColorCorrection",
+					Enabled = desc.Enabled,
+					Brightness = desc.Brightness,
+					Contrast = desc.Contrast,
+				}
+			end
+		end
+	end
+end
+
+captureEffects()
 
 local function getCharacter()
 	return LocalPlayer and LocalPlayer.Character
@@ -128,23 +160,27 @@ local function ensureHighlight(model, fillColor, outlineColor)
 end
 
 local function applyFullbrightNow()
-	Lighting.Brightness = 2
+	captureEffects()
+	Lighting.Brightness = 1.6
 	Lighting.ClockTime = 14
+	Lighting.FogStart = 100000
 	Lighting.FogEnd = 100000
-	Lighting.FogStart = 90000
 	Lighting.GlobalShadows = false
-	Lighting.Ambient = Color3.fromRGB(200, 200, 200)
-	Lighting.OutdoorAmbient = Color3.fromRGB(200, 200, 200)
+	Lighting.Ambient = Color3.fromRGB(140, 140, 140)
+	Lighting.OutdoorAmbient = Color3.fromRGB(140, 140, 140)
 
-	for _, desc in ipairs(Lighting:GetDescendants()) do
-		if desc:IsA("Atmosphere") then
-			desc.Density = 0
-			desc.Haze = 0
-		elseif desc:IsA("BlurEffect") or desc:IsA("SunRaysEffect") or desc:IsA("DepthOfFieldEffect") then
-			desc.Enabled = false
-		elseif desc:IsA("ColorCorrectionEffect") then
-			desc.Brightness = 0.15
-			desc.Contrast = 0
+	for desc in pairs(SavedEffects) do
+		if desc and desc.Parent then
+			if desc:IsA("Atmosphere") then
+				desc.Density = 0
+				desc.Haze = 0
+				desc.Glare = 0
+			elseif desc:IsA("BlurEffect") or desc:IsA("SunRaysEffect") or desc:IsA("DepthOfFieldEffect") then
+				desc.Enabled = false
+			elseif desc:IsA("ColorCorrectionEffect") then
+				desc.Brightness = 0
+				desc.Contrast = 0
+			end
 		end
 	end
 end
@@ -152,11 +188,28 @@ end
 local function restoreLightingNow()
 	Lighting.Brightness = SavedLighting.Brightness
 	Lighting.ClockTime = SavedLighting.ClockTime
-	Lighting.FogEnd = SavedLighting.FogEnd
 	Lighting.FogStart = SavedLighting.FogStart
+	Lighting.FogEnd = SavedLighting.FogEnd
+	Lighting.FogColor = SavedLighting.FogColor
 	Lighting.GlobalShadows = SavedLighting.GlobalShadows
 	Lighting.Ambient = SavedLighting.Ambient
 	Lighting.OutdoorAmbient = SavedLighting.OutdoorAmbient
+
+	for desc, info in pairs(SavedEffects) do
+		if desc and desc.Parent then
+			if info.kind == "Atmosphere" then
+				desc.Density = info.Density
+				desc.Haze = info.Haze
+				desc.Glare = info.Glare
+			elseif info.kind == "ToggleEffect" then
+				desc.Enabled = info.Enabled
+			elseif info.kind == "ColorCorrection" then
+				desc.Enabled = info.Enabled
+				desc.Brightness = info.Brightness
+				desc.Contrast = info.Contrast
+			end
+		end
+	end
 end
 
 local function applyStaminaBypass()
@@ -167,19 +220,15 @@ local function applyStaminaBypass()
 				if desc:IsA("NumberValue") or desc:IsA("IntValue") then
 					local n = string.lower(desc.Name)
 					if string.find(n, "stamina", 1, true) or string.find(n, "energy", 1, true) or string.find(n, "sprint", 1, true) then
-						pcall(function()
-							if desc.Name:lower():find("max") then
-								desc.Value = math.max(desc.Value, 100)
-							else
-								desc.Value = 100
-							end
-						end)
+						if string.find(n, "max", 1, true) then
+							desc.Value = math.max(desc.Value, 100)
+						else
+							desc.Value = 100
+						end
 					end
 				elseif desc:IsA("RemoteEvent") or desc:IsA("BindableEvent") then
 					if string.find(string.lower(desc.Name), "stamina", 1, true) then
-						pcall(function()
-							desc:Destroy()
-						end)
+						desc:Destroy()
 					end
 				end
 			end
@@ -191,18 +240,14 @@ local function applyNoFallDamage()
 	local char = getCharacter()
 	local hum = getHumanoid(char)
 	if hum then
-		pcall(function()
-			hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
-		end)
+		hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
 	end
 	if char then
 		for _, desc in ipairs(char:GetDescendants()) do
-			if (desc:IsA("RemoteEvent") or desc:IsA("BindableEvent")) then
+			if desc:IsA("RemoteEvent") or desc:IsA("BindableEvent") then
 				local n = string.lower(desc.Name)
 				if string.find(n, "fall", 1, true) or string.find(n, "damage", 1, true) then
-					pcall(function()
-						desc:Destroy()
-					end)
+					desc:Destroy()
 				end
 			end
 		end
@@ -470,7 +515,7 @@ end
 
 -- ===== Runtime Loop & Cleanup =====
 
-table.insert(Connections, RunService.Stepped:Connect(function()
+table.insert(Connections, RunService.Stepped:Connect(function(_, dt)
 	local char = getCharacter()
 	local hum = getHumanoid(char)
 	local root = getRoot(char)
@@ -500,7 +545,7 @@ table.insert(Connections, RunService.Stepped:Connect(function()
 		end
 
 		if State.AutoRun and root and hum.MoveDirection.Magnitude < 0.05 then
-			root.CFrame = root.CFrame + (root.CFrame.LookVector * (targetSpeed or 28) * RunService.Stepped:Wait())
+			root.CFrame = root.CFrame + (root.CFrame.LookVector * (targetSpeed or 28) * (dt or 0.016))
 		end
 	end
 
@@ -542,9 +587,7 @@ function Features.Cleanup()
 
 	for _, conn in ipairs(Connections) do
 		if conn and conn.Disconnect then
-			pcall(function()
-				conn:Disconnect()
-			end)
+			conn:Disconnect()
 		end
 	end
 	table.clear(Connections)
