@@ -1,25 +1,4 @@
-local suffix = "?v=" .. tostring(os.clock())
-local FEATURES_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/features.lua" .. suffix
-local VERSION_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/version.txt" .. suffix
-
-local Features = loadstring(game:HttpGet(FEATURES_URL))()
-local State = Features.State
-
-local function fetchVersion()
-	local ok, res = pcall(function()
-		return game:HttpGet(VERSION_URL)
-	end)
-	if ok and type(res) == "string" then
-		local trimmed = res:match("^%s*(.-)%s*$")
-		if trimmed ~= "" then
-			return trimmed
-		end
-	end
-	return "Unknown"
-end
-
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
-task.wait(0.5)
 
 local Window = Rayfield:CreateWindow({
 	Name = "Guide-Scripts | The Rake Remastered",
@@ -48,9 +27,39 @@ local Window = Rayfield:CreateWindow({
 	},
 })
 
-if not Window then
-	warn("[Guide-Scripts UI] Rayfield:CreateWindow returned nil on this executor.")
-	return
+local suffix = "?v=" .. tostring(os.clock())
+local FEATURES_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/features.lua" .. suffix
+local VERSION_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/version.txt" .. suffix
+
+local Features = {}
+local okFeat, loadedFeat = pcall(function()
+	local src = game:HttpGet(FEATURES_URL)
+	return loadstring(src)()
+end)
+if okFeat and type(loadedFeat) == "table" then
+	Features = loadedFeat
+end
+Features.State = Features.State or {}
+local State = Features.State
+
+local function callFeat(name, ...)
+	local fn = Features[name]
+	if type(fn) == "function" then
+		return fn(...)
+	end
+end
+
+local function fetchVersion()
+	local ok, res = pcall(function()
+		return game:HttpGet(VERSION_URL)
+	end)
+	if ok and type(res) == "string" then
+		local trimmed = res:match("^%s*(.-)%s*$")
+		if trimmed ~= "" then
+			return trimmed
+		end
+	end
+	return "Unknown"
 end
 
 -- ===== Player Tab =====
@@ -63,7 +72,7 @@ PlayerTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "AutoRun",
 	Callback = function(Value)
-		Features.SetAutoRun(Value)
+		callFeat("SetAutoRun", Value)
 	end,
 })
 
@@ -72,7 +81,7 @@ PlayerTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "Noclip",
 	Callback = function(Value)
-		Features.SetNoclip(Value)
+		callFeat("SetNoclip", Value)
 	end,
 })
 
@@ -81,7 +90,7 @@ PlayerTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "Fullbright",
 	Callback = function(Value)
-		Features.SetFullbright(Value)
+		callFeat("SetFullbright", Value)
 	end,
 })
 
@@ -90,7 +99,7 @@ PlayerTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "Speedhack",
 	Callback = function(Value)
-		Features.SetSpeedhack(Value)
+		callFeat("SetSpeedhack", Value)
 	end,
 })
 
@@ -102,7 +111,7 @@ PlayerTab:CreateSlider({
 	CurrentValue = 16,
 	Flag = "SpeedValue",
 	Callback = function(Value)
-		Features.SetSpeedValue(Value)
+		callFeat("SetSpeedValue", Value)
 	end,
 })
 
@@ -179,7 +188,7 @@ VisualsTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "ScrapESP",
 	Callback = function(Value)
-		Features.SetScrapESP(Value)
+		callFeat("SetScrapESP", Value)
 	end,
 })
 
@@ -188,7 +197,7 @@ VisualsTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "SupplyboxESP",
 	Callback = function(Value)
-		Features.SetSupplyboxESP(Value)
+		callFeat("SetSupplyboxESP", Value)
 	end,
 })
 
@@ -210,7 +219,7 @@ for _, loc in ipairs(LOCATION_NAMES) do
 		CurrentValue = false,
 		Flag = "Loc_" .. loc.folder,
 		Callback = function(Value)
-			Features.SetLocationESP(loc.folder, Value, loc.label)
+			callFeat("SetLocationESP", loc.folder, Value, loc.label)
 		end,
 	})
 end
@@ -225,14 +234,14 @@ RakeTab:CreateToggle({
 	CurrentValue = false,
 	Flag = "ShowRake",
 	Callback = function(Value)
-		Features.SetShowRake(Value)
+		callFeat("SetShowRake", Value)
 	end,
 })
 
 RakeTab:CreateButton({
 	Name = "Destroy UI & Cleanup",
 	Callback = function()
-		Features.Cleanup()
+		callFeat("Cleanup")
 		Rayfield:Destroy()
 	end,
 })
@@ -245,14 +254,14 @@ ExperimentalTab:CreateSection("Experimental")
 ExperimentalTab:CreateButton({
 	Name = "Infinite Stamina",
 	Callback = function()
-		Features.DeleteStaminaEvent()
+		callFeat("DeleteStaminaEvent")
 	end,
 })
 
 ExperimentalTab:CreateButton({
 	Name = "No Fall Damage",
 	Callback = function()
-		Features.DeleteFallDamageEvent()
+		callFeat("DeleteFallDamageEvent")
 	end,
 })
 
