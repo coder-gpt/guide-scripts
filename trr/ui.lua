@@ -19,32 +19,44 @@ local function fetchVersion()
 	return "Unknown"
 end
 
-local Window = Rayfield:CreateWindow({
-	Name = "Guide-Scripts | The Rake Remastered",
-	Icon = 0,
-	LoadingTitle = "Guide-Scripts | The Rake Remastered",
-	LoadingSubtitle = "by Guide-Scripts",
-	ShowText = "Rayfield",
-	Theme = "Default",
-	ToggleUIKeybind = "K",
-	DisableRayfieldPrompts = false,
-	DisableBuildWarnings = false,
-	ConfigurationSaving = {
-		Enabled = true,
-		FolderName = "GuideScripts",
-		FileName = "TheRakeRemasteredConfig",
-	},
-	KeySystem = true,
-	KeySettings = {
-		Title = "Guide-Scripts | Key System",
-		Subtitle = "The Rake Remastered",
-		Note = "Get your key at: https://guidescripts-key-system.free.je/?i=1",
-		FileName = "GuideScripts_RakeKey",
-		SaveKey = true,
-		GrabKeyFromSite = false,
-		Key = { "A862H92" },
-	},
-})
+if type(Rayfield) ~= "table" or type(Rayfield.CreateWindow) ~= "function" then
+	warn("[Guide-Scripts UI] Rayfield failed to load properly.")
+	return
+end
+
+local okWin, Window = pcall(function()
+	return Rayfield:CreateWindow({
+		Name = "Guide-Scripts | The Rake Remastered",
+		Icon = 0,
+		LoadingTitle = "Guide-Scripts | The Rake Remastered",
+		LoadingSubtitle = "by Guide-Scripts",
+		ShowText = "Rayfield",
+		Theme = "Default",
+		ToggleUIKeybind = "K",
+		DisableRayfieldPrompts = false,
+		DisableBuildWarnings = false,
+		ConfigurationSaving = {
+			Enabled = true,
+			FolderName = "GuideScripts",
+			FileName = "TheRakeRemasteredConfig",
+		},
+		KeySystem = false,
+		KeySettings = {
+			Title = "Guide-Scripts | Key System",
+			Subtitle = "The Rake Remastered",
+			Note = "Get your key at: https://guidescripts-key-system.free.je/?i=1",
+			FileName = "GuideScripts_RakeKey",
+			SaveKey = true,
+			GrabKeyFromSite = false,
+			Key = { "A862H92" },
+		},
+	})
+end)
+
+if not okWin or not Window then
+	warn("[Guide-Scripts UI] CreateWindow returned nil or errored: " .. tostring(Window))
+	return
+end
 
 -- ===== Player Tab =====
 
