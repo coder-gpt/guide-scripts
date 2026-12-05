@@ -1,7 +1,8 @@
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
 
-local FEATURES_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/features.lua"
-local VERSION_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/version.txt"
+local suffix = "?v=" .. tostring(os.clock())
+local FEATURES_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/features.lua" .. suffix
+local VERSION_URL = "https://raw.githubusercontent.com/coder-gpt/guide-scripts/refs/heads/main/trr/version.txt" .. suffix
 
 local Features = loadstring(game:HttpGet(FEATURES_URL))()
 local State = Features.State
@@ -20,7 +21,7 @@ local function fetchVersion()
 end
 
 if type(Rayfield) ~= "table" or type(Rayfield.CreateWindow) ~= "function" then
-	warn("[Guide-Scripts UI] Rayfield failed to load properly.")
+	warn("[Guide-Scripts UI] Rayfield failed to load.")
 	return
 end
 
@@ -36,11 +37,11 @@ local okWin, Window = pcall(function()
 		DisableRayfieldPrompts = false,
 		DisableBuildWarnings = false,
 		ConfigurationSaving = {
-			Enabled = true,
+			Enabled = false,
 			FolderName = "GuideScripts",
 			FileName = "TheRakeRemasteredConfig",
 		},
-		KeySystem = false,
+		KeySystem = true,
 		KeySettings = {
 			Title = "Guide-Scripts | Key System",
 			Subtitle = "The Rake Remastered",
@@ -53,8 +54,8 @@ local okWin, Window = pcall(function()
 	})
 end)
 
-if not okWin or not Window then
-	warn("[Guide-Scripts UI] CreateWindow returned nil or errored: " .. tostring(Window))
+if not okWin or type(Window) ~= "table" or type(Window.CreateTab) ~= "function" then
+	warn("[Guide-Scripts UI] Rayfield CreateWindow did not return a valid Window (key cancelled or Rayfield returned nil).")
 	return
 end
 
