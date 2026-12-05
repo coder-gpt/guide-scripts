@@ -1,5 +1,82 @@
 local Rayfield = loadstring(game:HttpGet("https://sirius.menu/rayfield"))()
 
+-- ===== Pure Lua Base64 Decoder =====
+local B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+local function base64Decode(data)
+	data = string.gsub(tostring(data or ""), "[^" .. B64_CHARS .. "=]", "")
+	return (data:gsub(".", function(x)
+		if x == "=" then
+			return ""
+		end
+		local r, f = "", (B64_CHARS:find(x) - 1)
+		for i = 6, 1, -1 do
+			r = r .. (f % 2 ^ i - f % 2 ^ (i - 1) > 0 and "1" or "0")
+		end
+		return r
+	end):gsub("%d%d%d?%d?%d?%d?%d?%d?", function(x)
+		if #x ~= 8 then
+			return ""
+		end
+		local c = 0
+		for i = 1, 8 do
+			c = c + (x:sub(i, i) == "1" and 2 ^ (8 - i) or 0)
+		end
+		return string.char(c)
+	end))
+end
+
+local function trim(str)
+	if type(str) ~= "string" then
+		return ""
+	end
+	return str:match("^%s*(.-)%s*$") or ""
+end
+
+local PASTE_ID = "QQiEmhKf"
+local PASSWORD_B64 = "VFJSR1VJREU2NA==" -- Base64 for "TRRGUIDE64"
+
+local function fetchRemoteKey()
+	if PASTE_ID == "" then
+		return "A862H92"
+	end
+
+	local decodedPassword = base64Decode(PASSWORD_B64)
+	local urlsToTry = {
+		"https://pastefy.app/api/v2/paste/"
+			.. PASTE_ID
+			.. "/raw?password="
+			.. decodedPassword
+			.. "&v="
+			.. tostring(os.clock()),
+		"https://pastefy.app/"
+			.. PASTE_ID
+			.. "/raw?password="
+			.. decodedPassword
+			.. "&v="
+			.. tostring(os.clock()),
+		"https://pastebin.com/raw/"
+			.. PASTE_ID
+			.. "?password="
+			.. decodedPassword
+			.. "&v="
+			.. tostring(os.clock()),
+	}
+
+	for _, url in ipairs(urlsToTry) do
+		local ok, res = pcall(function()
+			return game:HttpGet(url)
+		end)
+		if ok and type(res) == "string" and trim(res) ~= "" and not string.find(res, "<!DOCTYPE html>", 1, true) then
+			return trim(res)
+		end
+	end
+
+	return "A862H92"
+end
+
+local FetchedKey = fetchRemoteKey()
+
 local Window = Rayfield:CreateWindow({
 	Name = "Guide-Scripts | The Rake Remastered",
 	Icon = 0,
@@ -23,7 +100,7 @@ local Window = Rayfield:CreateWindow({
 		FileName = "GuideScripts_RakeKey",
 		SaveKey = true,
 		GrabKeyFromSite = false,
-		Key = { "A862H92" },
+		Key = { FetchedKey },
 	},
 })
 
